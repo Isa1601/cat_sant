@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seguimiento de Gatito Sano</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.3.0/papaparse.min.js"></script>
+    <style>
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .cat-bg {
+            background-color: #ffffff;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-bold text-indigo-800 mb-2">🐱 Gatitos Con Propósito - Seguimiento de Gatito Sano</h1>
+            <p class="text-gray-600">Registra y monitorea el crecimiento de tus gatitos</p>
+        </header>
+          
+        <!-- Main Content -->
+        <main class="max-w-4xl mx-auto">
+            <!-- Menu Options -->
+            <div id="menu" class="bg-white rounded-xl shadow-md overflow-hidden cat-bg">
+                <div class="p-8 bg-white bg-opacity-90">
+                    <h2 class="text-2xl font-semibold text-gray-800 mb-6">¿Qué deseas hacer hoy?</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <button onclick="showRegisterForm()" class="bg-indigo-600 hover:bg-indigo-700 text-white py-4 px-6 rounded-lg transition-all flex items-center justify-center">
+                            <span class="text-2xl mr-3">1️⃣</span>
+                            <span class="text-lg">Registrar nuevo control</span>
+                        </button>
+                        <button onclick="showTracking()" class="bg-green-600 hover:bg-green-700 text-white py-4 px-6 rounded-lg transition-all flex items-center justify-center">
+                            <span class="text-2xl mr-3">2️⃣</span>
+                            <span class="text-lg">Ver seguimiento de un gatito</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+              
+            <!-- Register Form (hidden by default) -->
+            <div id="register-form" class="hidden bg-white rounded-xl shadow-md overflow-hidden mt-8 fade-in">
+                <div class="p-8">
+                    <h2 class="text-2xl font-semibold text-gray-800 mb-6">📝 Registrar nuevo control</h2>
+                    <form id="kitten-form" class="space-y-4">
+                        <div>
+                            <label for="kitten-name" class="block text-gray-700 mb-2">Nombre del gatito</label>
+                            <input type="text" id="kitten-name" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" required>
+                        </div>
+                        <div>
+                            <label for="kitten-age" class="block text-gray-700 mb-2">Semana actual del gatito</label>
+                            <input type="number" id="kitten-age" min="1" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" required>
+                        </div>
+                        <div>
+                            <label for="kitten-weight" class="block text-gray-700 mb-2">Peso actual del gatito (en gramos)</label>
+                            <input type="number" id="kitten-weight" min="100" step="10" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" required>
+                        </div>
+                        <div class="pt-4">
+                            <button type="button" onclick="calculatePortion()" class="bg-indigo-600 hover:bg-indigo-700 text-white py-2 px-6 rounded-lg transition-all">
+                                Calcular ración
+                            </button>
+                        </div>
+                    </form>
+                      
+                    <!-- Results Section -->
+                    <div id="results" class="hidden mt-8 space-y-4 fade-in">
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <h3 class="text-lg font-semibold text-blue-800 mb-2">📦 Recomendación de alimentación</h3>
+                            <p id="portion-result" class="text-blue-700"></p>
+                        </div>
+                                                
+                        <div class="bg-purple-50 p-4 rounded-lg">
+                            <h3 class="text-lg font-semibold text-purple-800 mb-2">🍽️ Reparto recomendado en 3 comidas</h3>
+                            <div id="meal-distribution" class="grid grid-cols-3 gap-2 mt-2"></div>
+                        </div>
+                                                
+                        <div class="flex space-x-4 pt-4">
+                            <button onclick="saveRecord()" class="bg-green-600 hover:bg-green-700 text-white py-2 px-6 rounded-lg transition-all">
+                                Guardar registro
+                            </button>
+                            <button onclick="resetForm()" class="bg-gray-600 hover:bg-gray-700 text-white py-2 px-6 rounded-lg transition-all">
+                                Cancelar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+              
+            <!-- Tracking Section (hidden by default) -->
+            <div id="tracking-section" class="hidden bg-white rounded-xl shadow-md overflow-hidden mt-8 fade-in">
+                <div class="p-8">
+                    <h2 class="text-2xl font-semibold text-gray-800 mb-6">📊 Ver seguimiento de gatito</h2>
+                                        
+                    <div id="no-records" class="bg-yellow-50 p-4 rounded-lg mb-6">
+                        <p class="text-yellow-800">⚠️ No hay registros guardados todavía.</p>
+                    </div>
+                                        
+                    <div id="tracking-content" class="hidden">
+                        <div class="mb-6">
+                            <label for="select-kitten" class="block text-gray-700 mb-2">Selecciona un gatito</label>
+                            <select id="select-kitten" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" onchange="loadKittenData()">
+                                <option value="">-- Selecciona --</option>
+                            </select>
+                        </div>
+                                                
+                        <div id="kitten-info" class="hidden">
+                            <div class="overflow-x-auto mb-8">
+                                <table class="min-w-full bg-white border border-gray-200">
+                                    <thead class="bg-gray-100">
+                                        <tr>
+                                            <th class="py-2 px-4 border-b">Semana</th>
+                                            <th class="py-2 px-4 border-b">Peso (g)</th>
+                                            <th class="py-2 px-4 border-b">Ración (g)</th>
+                                            <th class="py-2 px-4 border-b">Ganancia (g)</th>
+                                            <th class="py-2 px-4 border-b">Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="kitten-table">
+                                        <!-- Data will be inserted here -->
+                                    </tbody>
+                                </table>
+                            </div>
+                                                        
+                            <div class="mb-8">
+                                <canvas id="growth-chart" height="300"></canvas>
+                            </div>
+                              
+                            <div id="health-alerts" class="mb-6 space-y-4">
+                                <!-- Alerts will be inserted here -->
+                            </div>
+                                                        
+                            <div class="flex space-x-4">
+                                <button onclick="backToMenu()" class="bg-indigo-600 hover:bg-indigo-700 text-white py-2 px-6 rounded-lg transition-all">
+                                    Volver al menú
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+      
+    <script>
+        // Initialize kitten records from localStorage or create empty array
+        let kittenRecords = JSON.parse(localStorage.getItem('kittenRecords')) || [];
+        let currentChart = null;
+          
+        // Show register form
+        function showRegisterForm() {
+            document.getElementById('menu').classList.add('hidden');
+            document.getElementById('tracking-section').classList.add('hidden');
+            document.getElementById('register-form').classList.remove('hidden');
+        }
+          
+        // Show tracking section
+        function showTracking() {
+            document.getElementById('menu').classList.add('hidden');
+            document.getElementById('register-form').classList.add('hidden');
+            document.getElementById('tracking-section').classList.remove('hidden');
+                        
+            if (kittenRecords.length === 0) {
+                document.getElementById('no-records').classList.remove('hidden');
+                document.getElementById('tracking-content').classList.add('hidden');
+            } else {
+                document.getElementById('no-records').classList.add('hidden');
+                document.getElementById('tracking-content').classList.remove('hidden');
+                populateKittenSelect();
+            }
+        }
+          
+        // Back to main menu
+        function backToMenu() {
+            document.getElementById('menu').classList.remove('hidden');
+            document.getElementById('register-form').classList.add('hidden');
+            document.getElementById('tracking-section').classList.add('hidden');
+            document.getElementById('results').classList.add('hidden');
+            resetForm();
+                        
+            if (currentChart) {
+                currentChart.destroy();
+                currentChart = null;
+            }
+        }
+          
+        // Reset form
+        function resetForm() {
+            document.getElementById('kitten-form').reset();
+            document.getElementById('results').classList.add('hidden');
+        }
+          
+        // Calculate recommended portion (simplified version of the original algorithm)
+        function calculatePortion() {
+            const name = document.getElementById('kitten-name').value.trim();
+            const age = parseInt(document.getElementById('kitten-age').value);
+            const weight = parseFloat(document.getElementById('kitten-weight').value);
+                        
+            if (!name || isNaN(age) || isNaN(weight)) {
+                alert('Por favor completa todos los campos correctamente');
+                return;
+            }
+                        
+            // Simplified prediction model (original was using scikit-learn)
+            const weightKg = weight / 1000;
+            let portion = 0;
+                        
+            if (age <= 4) {
+                portion = 20 + (age * 1.5) + (weightKg * 10);
+            } else if (age <= 8) {
+                portion = 30 + (age * 1.2) + (weightKg * 8);
+            } else if (age <= 12) {
+                portion = 40 + (age * 0.8) + (weightKg * 6);
+            } else {
+                portion = 50 + (age * 0.5) + (weightKg * 4);
+            }
+                        
+            portion = Math.round(portion * 10) / 10; // Round to 1 decimal place
+                        
+            // Show results
+            document.getElementById('portion-result').textContent =
+                `${name} debe consumir aproximadamente ${portion} g de alimento seco al día.`;
+                        
+            // Show meal distribution
+            const meals = 3;
+            const mealPortion = portion / meals;
+            const mealContainer = document.getElementById('meal-distribution');
+            mealContainer.innerHTML = '';
+                        
+            for (let i = 1; i <= meals; i++) {
+                mealContainer.innerHTML += `
+                    <div class="bg-purple-100 p-2 rounded text-center">
+                        <span class="font-medium">Comida ${i}</span><br>
+                        <span class="text-purple-700">${mealPortion.toFixed(1)} g</span>
+                    </div>
+                `;
+            }
+                        
+            document.getElementById('results').classList.remove('hidden');
+        }
+          
+        // Save record to localStorage
+        function saveRecord() {
+            const name = document.getElementById('kitten-name').value.trim().toLowerCase();
+            const age = parseInt(document.getElementById('kitten-age').value);
+            const weight = parseFloat(document.getElementById('kitten-weight').value);
+            const portionText = document.getElementById('portion-result').textContent;
+            const portion = parseFloat(portionText.match(/\d+\.?\d*/)[0]);
+                        
+            const record = {
+                name: name.charAt(0).toUpperCase() + name.slice(1),
+                week: age,
+                weight: weight,
+                portion: portion,
+                date: new Date().toISOString().split('T')[0]
+            };
+                        
+            kittenRecords.push(record);
+            localStorage.setItem('kittenRecords', JSON.stringify(kittenRecords));
+                        
+            alert('✅ Registro guardado con éxito.');
+            backToMenu();
+        }
+          
+        // Populate kitten select dropdown
+        function populateKittenSelect() {
+            const select = document.getElementById('select-kitten');
+            select.innerHTML = '<option value="">-- Selecciona --</option>';
+                        
+            const uniqueNames = [...new Set(kittenRecords.map(r => r.name))];
+            uniqueNames.forEach(name => {
+                const option = document.createElement('option');
+                option.value = name;
+                option.textContent = name;
+                select.appendChild(option);
+            });
+        }
+          
+        // Load data for selected kitten
+        function loadKittenData() {
+            const name = document.getElementById('select-kitten').value;
+            if (!name) {
+                document.getElementById('kitten-info').classList.add('hidden');
+                if (currentChart) {
+                    currentChart.destroy();
+                    currentChart = null;
+                }
+                return;
+            }
+                        
+            const kittenData = kittenRecords
+                .filter(r => r.name === name)
+                .sort((a, b) => a.week - b.week);
+                        
+            if ( kittenData.length === 0) {
+                document.getElementById('kitten-info').classList.add('hidden');
+                return;
+            }
+                        
+            // Populate table
+            const tableBody = document.getElementById('kitten-table');
+            tableBody.innerHTML = '';
+                        
+            let previousWeight = null;
+            kittenData.forEach((data, index) => {
+                const gain = previousWeight !== null ? (data.weight - previousWeight).toFixed(1) : '-';
+                previousWeight = data.weight;
+                                
+                const row = document.createElement('tr');
+                row.className = index % 2 === 0 ? 'bg-gray-50' : 'bg-white';
+                row.innerHTML = `
+                    <td class="py-2 px-4 border-b text-center">${data.week}</td>
+                    <td class="py-2 px-4 border-b text-center">${data.weight.toFixed(1)}</td>
+                    <td class="py-2 px-4 border-b text-center">${data.portion.toFixed(1)}</td>
+                    <td class="py-2 px-4 border-b text-center">${gain}</td>
+                    <td class="py-2 px-4 border-b text-center">
+                        <button onclick="deleteRecord('${data.name}', ${data.week})" class="text-red-600 hover:text-red-800 mr-2">
+                            🗑️
+                        </button>
+                        <button onclick="editRecord('${data.name}', ${data.week})" class="text-blue-600 hover:text-blue-800">
+                            ✏️
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+                        
+            // Create chart
+            createGrowthChart(kittenData);
+            document.getElementById('kitten-info').classList.remove('hidden');
+                        
+            // Check for health alerts
+            checkHealthAlerts(kittenData);
+        }
+          
+        // Create growth chart
+        function createGrowthChart(kittenData) {
+            const ctx = document.getElementById('growth-chart').getContext('2d');
+                        
+            if (currentChart) {
+                currentChart.destroy();
+            }
+                        
+            currentChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: kittenData.map(d => `Semana ${d.week}`),
+                    datasets: [
+                        {
+                            label: 'Peso (g)',
+                            data: kittenData.map(d => d.weight),
+                            borderColor: 'rgb(79, 70, 229)',
+                            backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.1,
+                            fill: true
+                        },
+                        {
+                            label: 'Ración (g)',
+                            data: kittenData.map(d => d.portion),
+                            borderColor: 'rgb(16, 185, 129)',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.1,
+                            fill: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: `Evolución de ${kittenData[0].name}`,
+                            font: {
+                                size: 16
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            title: {
+                                display: true,
+                                text: 'Gramos'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Semana'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+          
+        // Check for health alerts and recommendations
+        function checkHealthAlerts(kittenData) {
+            const alertsContainer = document.getElementById('health-alerts');
+            alertsContainer.innerHTML = '';
+                        
+            if (kittenData.length < 2) return; // Need at least 2 records to compare
+                        
+            const lastRecord = kittenData[kittenData.length - 1];
+            const prevRecord = kittenData[kittenData.length - 2];
+            const weightChange = lastRecord.weight - prevRecord.weight;
+            const weekChange = lastRecord.week - prevRecord.week;
+                        
+            // Normal weight gain for kittens is about 100g per week
+            const expectedGain = 100 * weekChange;
+            const minHealthyGain = 50 * weekChange;
+            const maxHealthyGain = 150 * weekChange;
+                        
+            // Weight loss alert
+            if (weightChange < 0) {
+                alertsContainer.innerHTML += `
+                    <div class="bg-red-50 p-4 rounded-lg border-l-4 border-red-500">
+                        <h3 class="text-lg font-semibold text-red-800 mb-2">⚠️ Alerta de salud</h3>
+                        <p class="text-red-700">${lastRecord.name} ha perdido ${Math.abs(weightChange).toFixed(1)}g desde la semana ${prevRecord.week}.</p>
+                        <p class="text-red-700 mt-2 font-medium">Recomendación: Consulta con un veterinario si la pérdida de peso continúa.</p>
+                    </div>
+                `;
+            }
+            // Low weight gain alert
+            else if (weightChange < minHealthyGain) {
+                alertsContainer.innerHTML += `
+                    <div class="bg-yellow-50 p-4 rounded-lg border-l-4 border-yellow-500">
+                        <h3 class="text-lg font-semibold text-yellow-800 mb-2">⚠️ Alerta de salud</h3>
+                        <p class="text-yellow-700">${lastRecord.name} ha ganado solo ${weightChange.toFixed(1)}g (menos de lo esperado) desde la semana ${prevRecord.week}.</p>
+                        <p class="text-yellow-700 mt-2 font-medium">Recomendación: Aumenta la ración en un 10-15% y monitorea su peso.</p>
+                    </div>
+                `;
+            }
+            // High weight gain alert
+            else if (weightChange > maxHealthyGain) {
+                alertsContainer.innerHTML += `
+                    <div class="bg-orange-50 p-4 rounded-lg border-l-4 border-orange-500">
+                        <h3 class="text-lg font-semibold text-orange-800 mb-2">⚠️ Alerta de salud</h3>
+                        <p class="text-orange-700">${lastRecord.name} ha ganado ${weightChange.toFixed(1)}g (más de lo esperado) desde la semana ${prevRecord.week}.</p>
+                        <p class="text-orange-700 mt-2 font-medium">Recomendación: Considera ajustar la ración y aumentar la actividad física.</p>
+                    </div>
+                `;
+            }
+            // Healthy weight gain
+            else {
+                alertsContainer.innerHTML += `
+                    <div class="bg-green-50 p-4 rounded-lg border-l-4 border-green-500">
+                        <h3 class="text-lg font-semibold text-green-800 mb-2">✅ Estado saludable</h3>
+                        <p class="text-green-700">${lastRecord.name} está ganando peso adecuadamente (${weightChange.toFixed(1)}g desde la semana ${prevRecord.week}).</p>
+                        <p class="text-green-700 mt-2 font-medium">Recomendación: Continúa con la rutina actual.</p>
+                    </div>
+                `;
+            }
+        }
+
+        // Edit specific record by name and week
+        function editRecord(name, week) {
+            const record = kittenRecords.find(r => r.name === name && r.week === week);
+            if (!record) return;
+            
+            const newName = prompt("Nombre del gatito:", record.name);
+            const newWeek = prompt("Semana:", record.week);
+            const newWeight = prompt("Peso (g):", record.weight);
+            
+            if (newName && newWeek && newWeight) {
+                record.name = newName;
+                record.week = parseInt(newWeek);
+                record.weight = parseFloat(newWeight);
+                
+                // Recalculate portion based on new values
+                const weightKg = record.weight / 1000;
+                let portion = 0;
+                
+                if (record.week <= 4) {
+                    portion = 20 + (record.week * 1.5) + (weightKg * 10);
+                } else if (record.week <= 8) {
+                    portion = 30 + (record.week * 1.2) + (weightKg * 8);
+                } else if (record.week <= 12) {
+                    portion = 40 + (record.week * 0.8) + (weightKg * 6);
+                } else {
+                    portion = 50 + (record.week * 0.5) + (weightKg * 4);
+                }
+                
+                record.portion = Math.round(portion * 10) / 10;
+                
+                localStorage.setItem('kittenRecords', JSON.stringify(kittenRecords));
+                alert("✅ Registro modificado correctamente");
+                loadKittenData();
+            }
+        }
+
+        // Delete specific record by name and week
+        function deleteRecord(name, week) {
+            if (confirm(`¿Estás seguro que deseas eliminar el registro de la semana ${week} de ${name}?`)) {
+                kittenRecords = kittenRecords.filter(r => !(r.name === name && r.week === week));
+                localStorage.setItem('kittenRecords', JSON.stringify(kittenRecords));
+                
+                alert(`✅ Registro de la semana ${week} eliminado.`);
+                loadKittenData(); // Refresh the view
+                
+                // If no more records for this kitten, update dropdown
+                const hasRecords = kittenRecords.some(r => r.name === name);
+                if (!hasRecords) {
+                    populateKittenSelect();
+                    document.getElementById('kitten-info').classList.add('hidden');
+                }
+                
+                // If no more records at all, show empty state
+                if (kittenRecords.length === 0) {
+                    document.getElementById('no-records').classList.remove('hidden');
+                    document.getElementById('tracking-content').classList.add('hidden');
+                }
+            }
+        }
+    </script>
+</body>
+</html>
